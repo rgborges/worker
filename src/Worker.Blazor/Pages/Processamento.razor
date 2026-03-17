@@ -1,0 +1,107 @@
+@page "/processamento"
+@using Microsoft.AspNetCore.SignalR.Client
+@using Worker.Shared.Models
+@inject Worker.Blazor.Services.ProcessamentoService ProcessamentoService
+@inject NavigationManager Nav
+@implements IAsyncDisposable
+
+<h3>Processamento</h3>
+
+<div class="mb-3">
+    <label class="form-label">Dados para processar:</label>
+    <input class="form-control" @bind="dados" placeholder="Digite os dados..." />
+</div>
+
+<button class="btn btn-primary" @onclick="Processar" disabled="@isProcessing">
+    @if (isProcessing)
+    {
+        <span class="spinner-border spinner-border-sm me-1" role="status"></span>
+        <span>Enviando...</span>
+    }
+    else
+    {
+        <span>Iniciar Processamento</span>
+    }
+</button>
+
+<div class="mt-4">
+    <h5>Status:</h5>
+    <div class="alert @statusCssClass">@status</div>
+</div>
+
+@if (jobsConcluidos.Count > 0)
+{
+    <h5 class="mt-3">Jobs Concluídos:</h5>
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Job ID</th>
+                <th>Resultado</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var job in jobsConcluidos)
+            {
+                <tr>
+                    <td><code>@job.JobId</code></td>
+                    <td>@job.Resultado</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private string dados = string.Empty;
+    private string status = "Aguardando...";
+    private string statusCssClass = "alert-secondary";
+    private bool isProcessing;
+    private HubConnection? hub;
+    private readonly List<JobConcluido> jobsConcluidos = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var apiOrigin = Nav.BaseUri.Contains("localhost:7200")
+            ? "https://localhost:7114"
+            : Nav.BaseUri.TrimEnd('/');
+
+        hub = new HubConnectionBuilder()
+            .WithUrl($"{apiOrigin}/hub/processamento")
+            .WithAutomaticReconnect()
+            .Build();
+
+        hub.On<string, string>("JobConcluido", (jobId, resultado) =>
+        {
+            status = $"Job {jobId} concluído!";
+            statusCssClass = "alert-success";
+            jobsConcluidos.Insert(0, new JobConcluido { JobId = jobId, Resultado = resultado });
+            InvokeAsync(StateHasChanged);
+        });
+
+        await hub.StartAsync();
+    }
+
+    private async Task Processar()
+    {
+        if (string.IsNullOrWhiteSpace(dados)) return;
+
+        isProcessing = true;
+        status = "Processando...";
+        statusCssClass = "alert-info";
+
+        var jobId = await ProcessamentoService.SolicitarProcessamentoAsync(
+            new ProcessamentoRequest { Dados = dados });
+
+        status = $"Job {jobId} enviado. Aguardando conclusão...";
+        statusCssClass = "alert-warning";
+        isProcessing = false;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (hub is not null)
+        {
+            await hub.DisposeAsync();
+        }
+    }
+}

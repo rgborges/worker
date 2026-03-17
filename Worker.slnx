@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Worker.Api/Worker.Api.csproj" />
+    <Project Path="src/Worker.Blazor/Worker.Blazor.csproj" />
+    <Project Path="src/Worker.Service/Worker.Service.csproj" />
+    <Project Path="src/Worker.Shared/Worker.Shared.csproj" />
+  </Folder>
+</Solution>
