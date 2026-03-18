@@ -48,7 +48,8 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var js = scope.ServiceProvider.GetRequiredService<INatsJSContext>();
-    await NatsSetup.ConfigurarStreamsAsync(js);
+    var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("NatsSetup");
+    await NatsSetup.ConfigurarStreamsAsync(js, logger);
 }
 
 app.UseCors();
